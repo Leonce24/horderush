@@ -1,0 +1,460 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Horde Rush - Jeu de foule gratuit</title>
+<meta name="description" content="Traverse les portes, multiplie ta horde et écrase les ennemis. Un jeu gratuit, une main, 30 secondes pour être accro. Défie tes amis sur le même parcours.">
+<meta property="og:title" content="Horde Rush - Fais grandir ta horde">
+<meta property="og:description" content="Multiplie ta foule, écrase les ennemis. Saurais-tu faire mieux que moi ?">
+<meta property="og:type" content="website">
+<!-- Remplace par ton image 1200x630 hébergée sur ton domaine -->
+<!-- <meta property="og:image" content="https://TON-DOMAINE.com/preview.jpg"> -->
+<meta name="theme-color" content="#0b1020">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@700;900&display=swap" rel="stylesheet">
+
+<!--
+  ============ GOOGLE ADSENSE ============
+  1) Une fois ton site validé par AdSense, décommente ce bloc et remplace ca-pub-XXXXXXXXXXXXXXXX.
+  2) Pour les pubs interstitielles / récompensées (AdSense for Games / H5 Games Ads),
+     garde aussi les 2 lignes window.adsbygoogle... et passe ADS_ENABLED à true plus bas.
+
+<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-XXXXXXXXXXXXXXXX" crossorigin="anonymous" data-ad-frequency-hint="30s"></script>
+<script>
+  window.adsbygoogle = window.adsbygoogle || [];
+  window.adBreak = window.adConfig = function (o) { window.adsbygoogle.push(o); };
+</script>
+-->
+
+<style>
+  :root{
+    --bg:#0b1020; --bg2:#151c3d; --ink:#f4f6ff; --mute:#8d97c4;
+    --gold:#ffd23f; --teal:#3ee6c4; --red:#ff4d6d; --blue:#2f7bff;
+    --display:"Lilita One","Arial Rounded MT Bold",system-ui,sans-serif;
+    --body:"Nunito",system-ui,-apple-system,"Segoe UI",sans-serif;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font-family:var(--body);overflow:hidden;overscroll-behavior:none}
+  body{display:flex;flex-direction:column;padding-bottom:env(safe-area-inset-bottom,0)}
+  #stage{flex:1;min-height:0;display:grid;place-items:center;padding:6px}
+  #frame{position:relative;border-radius:18px;overflow:hidden;box-shadow:0 0 0 2px #232c5a,0 20px 60px #0008;touch-action:none;user-select:none;-webkit-user-select:none}
+  canvas{display:block;width:100%;height:100%}
+
+  .hud{position:absolute;left:0;right:0;top:0;display:flex;justify-content:space-between;align-items:flex-start;padding:12px 14px;pointer-events:none;font-family:var(--display)}
+  .hud .sc{font-size:34px;line-height:1;text-shadow:0 3px 0 #0006}
+  .hud .bs{font-family:var(--body);font-weight:900;font-size:12px;color:var(--mute);letter-spacing:.08em;text-transform:uppercase;margin-top:4px}
+  .snd{pointer-events:auto;border:0;background:#ffffff1a;color:var(--ink);width:38px;height:38px;border-radius:50%;font-size:16px;cursor:pointer}
+
+  .ov{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:24px;background:radial-gradient(120% 80% at 50% 20%,#1b2554cc,#0b1020ee)}
+  .ov[hidden]{display:none}
+  .ov h1{font-family:var(--display);font-weight:400;font-size:clamp(44px,13vw,64px);line-height:.95;margin:0;letter-spacing:.01em;color:var(--gold);text-shadow:0 4px 0 #b8860b,0 10px 30px #ffd23f55}
+  .ov p{margin:0;color:var(--mute);font-weight:700;max-width:26ch;line-height:1.35}
+  .stats{display:flex;gap:10px}
+  .stat{background:#ffffff12;border-radius:14px;padding:10px 16px;min-width:92px}
+  .stat b{display:block;font-family:var(--display);font-weight:400;font-size:30px;line-height:1.05}
+  .stat span{font-size:11px;font-weight:900;letter-spacing:.08em;text-transform:uppercase;color:var(--mute)}
+  .btn{font-family:var(--display);font-size:24px;border:0;cursor:pointer;padding:14px 36px;border-radius:16px;background:var(--gold);color:#2a1b00;box-shadow:0 5px 0 #b8860b;transition:transform .08s}
+  .btn:active{transform:translateY(4px);box-shadow:0 1px 0 #b8860b}
+  .btn.ghost{background:#ffffff1c;color:var(--ink);box-shadow:0 5px 0 #0006;font-size:18px;padding:11px 26px}
+  .btn.ghost:active{box-shadow:0 1px 0 #0006}
+  .tag{font-size:12px;font-weight:900;letter-spacing:.08em;text-transform:uppercase;color:var(--teal)}
+
+  /* Bandeau pub : EN DEHORS de la zone de jeu, jamais par-dessus */
+  #ad{flex:none;height:60px;margin:0 auto 6px;width:min(100%,728px);display:grid;place-items:center;border-radius:10px;border:1px dashed #2b3566;color:#566090;font-size:12px;font-weight:700}
+  #ad ins{display:block;width:100%;height:100%}
+  #ad.live{border:0}
+  #ad.live .ph{display:none}
+</style>
+</head>
+<body>
+
+<div id="stage">
+  <div id="frame">
+    <canvas id="c"></canvas>
+    <div class="hud">
+      <div><div class="sc" id="score">0</div><div class="bs" id="best">Record 0</div></div>
+      <button class="snd" id="snd" aria-label="Son">&#9835;</button>
+    </div>
+    <div class="ov" id="ov">
+      <div class="tag" id="ovTag" hidden></div>
+      <h1 id="ovT">HORDE<br>RUSH</h1>
+      <p id="ovS">Glisse ton doigt, traverse les bonnes portes et écrase les ennemis.</p>
+      <div class="stats" id="ovStats" hidden>
+        <div class="stat"><b id="rScore">0</b><span>Score</span></div>
+        <div class="stat"><b id="rMax">0</b><span>Horde max</span></div>
+      </div>
+      <button class="btn" id="btnPlay">Jouer</button>
+      <button class="btn ghost" id="btnShare" hidden>Défier un ami</button>
+    </div>
+  </div>
+</div>
+
+<!-- Remplace tout le contenu de #ad par ton bloc AdSense (bannière display responsive) -->
+<div id="ad">
+  <span class="ph">Espace publicitaire</span>
+  <!--
+  <ins class="adsbygoogle" style="display:block" data-ad-client="ca-pub-XXXXXXXXXXXXXXXX" data-ad-slot="0000000000" data-ad-format="horizontal" data-full-width-responsive="true"></ins>
+  <script>(adsbygoogle = window.adsbygoogle || []).push({});</script>
+  -->
+</div>
+
+<script>
+(() => {
+  "use strict";
+
+  /* ---------- Réglages ---------- */
+  const ADS_ENABLED = false;           // true une fois AdSense for Games activé
+  const W = 360, H = 640, PY = 520;    // monde logique, ligne du joueur
+  const GATE_H = 58, ROW_GAP = 215;
+
+  /* ---------- DOM ---------- */
+  const $ = id => document.getElementById(id);
+  const cv = $("c"), ctx = cv.getContext("2d");
+  const stage = $("stage"), frame = $("frame");
+  const ov = $("ov");
+
+  function resize() {
+    const r = stage.getBoundingClientRect();
+    const sc = Math.min((r.width - 12) / W, (r.height - 12) / H);
+    frame.style.width = Math.floor(W * sc) + "px";
+    frame.style.height = Math.floor(H * sc) + "px";
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    cv.width = Math.floor(W * dpr); cv.height = Math.floor(H * dpr);
+    ctx.setTransform(dpr * (cv.width / dpr / W), 0, 0, dpr * (cv.height / dpr / H), 0, 0);
+  }
+  addEventListener("resize", resize);
+
+  /* ---------- Stockage ---------- */
+  let best = 0, soundOn = true;
+  try { best = +localStorage.getItem("hr_best") || 0; soundOn = localStorage.getItem("hr_snd") !== "0"; } catch (e) {}
+  const saveBest = () => { try { localStorage.setItem("hr_best", best); } catch (e) {} };
+
+  /* ---------- Aléatoire reproductible (défi entre amis) ---------- */
+  function mulberry32(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+  const urlSeed = parseInt(new URLSearchParams(location.search).get("s"), 10);
+  let pendingChallenge = Number.isFinite(urlSeed);
+  let seed = pendingChallenge ? urlSeed : (Math.random() * 1e9) | 0;
+  let rng = mulberry32(seed);
+
+  /* ---------- Sons ---------- */
+  let ac;
+  function beep(f, d = .09, type = "sine", v = .06, slide = 0) {
+    if (!soundOn) return;
+    try {
+      ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+      const o = ac.createOscillator(), g = ac.createGain();
+      o.type = type; o.frequency.value = f;
+      if (slide) o.frequency.linearRampToValueAtTime(f + slide, ac.currentTime + d);
+      g.gain.value = v; o.connect(g); g.connect(ac.destination);
+      g.gain.exponentialRampToValueAtTime(.0001, ac.currentTime + d);
+      o.start(); o.stop(ac.currentTime + d);
+    } catch (e) {}
+  }
+  const sndBtn = $("snd");
+  const paintSnd = () => { sndBtn.style.opacity = soundOn ? 1 : .35; };
+  paintSnd();
+  sndBtn.addEventListener("click", () => { soundOn = !soundOn; paintSnd(); try { localStorage.setItem("hr_snd", soundOn ? "1" : "0"); } catch (e) {} });
+
+  /* ---------- État ---------- */
+  let state = "menu"; // menu | play | over
+  let player, objs, parts, floats, dist, nextAt, row, score, kills, maxCount, t, speed, target, shake, runSeed;
+
+  function reset() {
+    runSeed = seed;
+    rng = mulberry32(seed);
+    player = { x: W / 2, count: 10, disp: 10 };
+    target = W / 2;
+    objs = []; parts = []; floats = [];
+    dist = 0; nextAt = 120; row = 0; score = 0; kills = 0; maxCount = 10; t = 0; speed = 170; shake = 0;
+  }
+  reset();
+
+  /* ---------- Foule ---------- */
+  const crowdN = n => Math.min(n, 140);
+  const crowdK = N => Math.max(2.8, 4.6 - N * 0.012);
+  const crowdRad = n => { const N = crowdN(n); return crowdK(N) * Math.sqrt(N) + 5; };
+
+  /* ---------- Génération des rangées ---------- */
+  function mkGood() {
+    const r = rng();
+    if (r < .38) return { op: "x", v: 2 };
+    if (r < .48) return { op: "x", v: 3 };
+    const n = Math.max(5, Math.round((6 + rng() * 10) * (1 + row * 0.16) / 5) * 5);
+    return { op: "+", v: n };
+  }
+  function mkBad() {
+    if (rng() < .3) return { op: "/", v: 2 };
+    const n = Math.max(5, Math.round((6 + rng() * 10) * (1 + row * 0.14) / 5) * 5);
+    return { op: "-", v: n };
+  }
+  function spawnRow() {
+    const isEnemy = row > 1 && row % 3 === 2;
+    if (!isEnemy) {
+      const k = row === 0 ? 0 : rng();
+      let a, b;
+      if (k < .5) { a = mkGood(); b = mkBad(); }
+      else if (k < .8) { a = mkGood(); b = mkGood(); }
+      else { a = mkBad(); b = mkBad(); }
+      if (rng() < .5) [a, b] = [b, a];
+      objs.push({ type: "gate", y: -GATE_H, g: [a, b], done: false });
+    } else {
+      const base = 6 + row * 3.2;
+      const two = row > 6 && rng() < .45;
+      if (two) {
+        objs.push(mkEnemy(70 + rng() * 60, base * (.5 + rng() * .4)));
+        objs.push(mkEnemy(230 + rng() * 60, base * (.5 + rng() * .4)));
+      } else {
+        objs.push(mkEnemy(70 + rng() * 220, base * (.7 + rng() * .6)));
+      }
+    }
+    row++;
+  }
+  function mkEnemy(x, c) {
+    const count = Math.max(4, Math.round(c));
+    return { type: "enemy", x, x0: x, y: -60, count, ph: rng() * 6.28, r: crowdRad(count) };
+  }
+
+  /* ---------- Portes ---------- */
+  function applyGate(g) {
+    const c = player.count;
+    let n = c;
+    if (g.op === "+") n = c + g.v;
+    else if (g.op === "x") n = c * g.v;
+    else if (g.op === "-") n = c - g.v;
+    else n = Math.max(1, Math.floor(c / 2));
+    n = Math.min(99999, n);
+    const good = n >= c;
+    floats.push({ x: player.x, y: PY - 50, text: (n >= c ? "+" : "") + (n - c), life: 1, color: good ? "#7dffb0" : "#ff7a90" });
+    if (n <= 0) { player.count = 0; gameOver(); return; }
+    player.count = n;
+    maxCount = Math.max(maxCount, n);
+    good ? beep(520 + Math.min(300, n), .1, "triangle", .07, 240) : beep(220, .14, "sawtooth", .05, -90);
+    burst(player.x, PY, good ? "#3ee6c4" : "#ff4d6d", 10);
+  }
+
+  function burst(x, y, color, n) {
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * 6.28, s = 40 + Math.random() * 140;
+      parts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: .5 + Math.random() * .3, color });
+    }
+  }
+
+  /* ---------- Boucle de jeu ---------- */
+  function update(dt) {
+    t += dt;
+    speed = 170 + Math.min(160, t * 3.2);
+    const dy = speed * dt;
+    dist += dy;
+    score = Math.floor(dist / 12) + kills;
+    while (dist >= nextAt) { spawnRow(); nextAt += ROW_GAP; }
+
+    player.x += (target - player.x) * Math.min(1, dt * 14);
+    const pr = crowdRad(player.count);
+    player.x = Math.max(pr, Math.min(W - pr, player.x));
+    player.disp += (player.count - player.disp) * Math.min(1, dt * 10);
+
+    for (const o of objs) {
+      o.y += dy;
+      if (o.type === "gate") {
+        if (!o.done && o.y + GATE_H >= PY) {
+          o.done = true;
+          applyGate(o.g[player.x < W / 2 ? 0 : 1]);
+          if (state !== "play") return;
+        }
+      } else if (!o.dead) {
+        o.x = o.x0 + Math.sin(t * 2 + o.ph) * 10;
+        const d = Math.hypot(o.x - player.x, o.y - PY);
+        if (d < pr + o.r - 4) {
+          if (player.count > o.count) {
+            player.count -= o.count;
+            kills += o.count * 2;
+            floats.push({ x: o.x, y: o.y - 30, text: "-" + o.count, life: 1, color: "#ff7a90" });
+            burst(o.x, o.y, "#ff4d6d", 22);
+            beep(160, .16, "square", .05, -60);
+            shake = .18;
+            o.dead = true;
+          } else {
+            burst(player.x, PY, "#3ee6c4", 30);
+            player.count = 0;
+            gameOver();
+            return;
+          }
+        }
+      }
+    }
+    objs = objs.filter(o => !o.dead && o.y < H + 90);
+
+    for (const p of parts) { p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt; }
+    parts = parts.filter(p => p.life > 0);
+    for (const f of floats) { f.y -= 40 * dt; f.life -= dt * 1.1; }
+    floats = floats.filter(f => f.life > 0);
+    if (shake > 0) shake -= dt;
+  }
+
+  /* ---------- Rendu ---------- */
+  function drawCrowd(cx, cy, n, fill, edge) {
+    const N = crowdN(Math.max(1, Math.round(n))), k = crowdK(N);
+    for (let i = 0; i < N; i++) {
+      const r = k * Math.sqrt(i + .5), a = i * 2.399963;
+      const x = cx + Math.cos(a) * r + Math.sin(t * 6 + i) * .7;
+      const y = cy + Math.sin(a) * r + Math.cos(t * 5 + i * 1.3) * .7;
+      ctx.fillStyle = edge; ctx.beginPath(); ctx.arc(x, y + 1, 3.6, 0, 6.283); ctx.fill();
+      ctx.fillStyle = fill; ctx.beginPath(); ctx.arc(x, y, 3.2, 0, 6.283); ctx.fill();
+    }
+  }
+  function label(x, y, text, color) {
+    ctx.font = "22px 'Lilita One','Arial Rounded MT Bold',system-ui,sans-serif";
+    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    const w = ctx.measureText(text).width + 18;
+    ctx.fillStyle = "#0b1020cc";
+    ctx.beginPath(); ctx.roundRect(x - w / 2, y - 14, w, 28, 14); ctx.fill();
+    ctx.fillStyle = color; ctx.fillText(text, x, y + 1);
+  }
+  function drawGate(o) {
+    for (let s = 0; s < 2; s++) {
+      const g = o.g[s], good = g.op === "+" || g.op === "x";
+      const x = s * W / 2;
+      ctx.globalAlpha = o.done ? .35 : 1;
+      const grd = ctx.createLinearGradient(0, o.y, 0, o.y + GATE_H);
+      grd.addColorStop(0, good ? "#2f7bffcc" : "#ff4d6dcc");
+      grd.addColorStop(1, good ? "#2f7bff66" : "#ff4d6d66");
+      ctx.fillStyle = grd; ctx.fillRect(x, o.y, W / 2, GATE_H);
+      ctx.fillStyle = good ? "#8fb8ff" : "#ff9aae"; ctx.fillRect(x, o.y + GATE_H - 4, W / 2, 4);
+      ctx.fillStyle = "#fff";
+      ctx.font = "40px 'Lilita One','Arial Rounded MT Bold',system-ui,sans-serif";
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      const txt = (g.op === "x" ? "×" : g.op === "/" ? "÷" : g.op === "-" ? "−" : "+") + g.v;
+      ctx.fillText(txt, x + W / 4, o.y + GATE_H / 2 + 2);
+    }
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = "#ffffff55"; ctx.fillRect(W / 2 - 1.5, o.y, 3, GATE_H);
+  }
+
+  function draw() {
+    ctx.save();
+    if (shake > 0) ctx.translate((Math.random() - .5) * 6, (Math.random() - .5) * 6);
+    const bg = ctx.createLinearGradient(0, 0, 0, H);
+    bg.addColorStop(0, "#0e1530"); bg.addColorStop(1, "#1a2350");
+    ctx.fillStyle = bg; ctx.fillRect(-10, -10, W + 20, H + 20);
+
+    // bandes de piste qui défilent
+    const off = (dist % 80);
+    ctx.fillStyle = "#ffffff08";
+    for (let y = -80 + off; y < H; y += 80) ctx.fillRect(0, y, W, 40);
+    ctx.fillStyle = "#ffffff14";
+    for (let y = -80 + off; y < H; y += 80) ctx.fillRect(W / 2 - 1, y, 2, 40);
+
+    for (const o of objs) if (o.type === "gate") drawGate(o);
+    for (const o of objs) if (o.type === "enemy") {
+      drawCrowd(o.x, o.y, o.count, "#ff4d6d", "#8a1030");
+      label(o.x, o.y - o.r - 12, String(o.count), "#ff9aae");
+    }
+
+    if (state !== "over" || player.count > 0) {
+      drawCrowd(player.x, PY, player.disp, "#3ee6c4", "#0b6b5a");
+      label(player.x, PY - crowdRad(player.disp) - 14, String(Math.max(0, Math.round(player.disp))), "#7dffe0");
+    }
+
+    for (const p of parts) { ctx.globalAlpha = Math.max(0, p.life * 2); ctx.fillStyle = p.color; ctx.fillRect(p.x - 2, p.y - 2, 4, 4); }
+    ctx.globalAlpha = 1;
+    for (const f of floats) {
+      ctx.globalAlpha = Math.max(0, f.life); ctx.fillStyle = f.color;
+      ctx.font = "26px 'Lilita One','Arial Rounded MT Bold',system-ui,sans-serif";
+      ctx.textAlign = "center"; ctx.fillText(f.text, f.x, f.y);
+    }
+    ctx.globalAlpha = 1;
+    ctx.restore();
+  }
+
+  /* ---------- Cycle de partie ---------- */
+  const elScore = $("score"), elBest = $("best");
+  function hud() { elScore.textContent = score; elBest.textContent = "Record " + best; }
+
+  function start() {
+    if (pendingChallenge) pendingChallenge = false;
+    else seed = (Math.random() * 1e9) | 0;
+    reset();
+    state = "play";
+    ov.hidden = true;
+    hud();
+    beep(440, .1, "triangle", .06, 200);
+  }
+
+  function gameOver() {
+    state = "over";
+    shake = .3;
+    beep(130, .4, "sawtooth", .07, -80);
+    if (score > best) { best = score; saveBest(); }
+    hud();
+    $("ovTag").hidden = true;
+    $("ovT").innerHTML = score >= best && score > 0 ? "NOUVEAU<br>RECORD" : "GAME<br>OVER";
+    $("ovS").textContent = "Ta horde a été dispersée. Une dernière ?";
+    $("rScore").textContent = score;
+    $("rMax").textContent = maxCount;
+    $("ovStats").hidden = false;
+    $("btnPlay").textContent = "Rejouer";
+    $("btnShare").hidden = false;
+    setTimeout(() => { if (state === "over") ov.hidden = false; }, 450);
+  }
+
+  function withAd(done) {
+    if (ADS_ENABLED && typeof window.adBreak === "function") {
+      let called = false;
+      const go = () => { if (!called) { called = true; done(); } };
+      window.adBreak({ type: "next", name: "rejouer", beforeAd() { state = "menu"; }, afterAd() {}, adBreakDone: go });
+      setTimeout(go, 4000);
+    } else done();
+  }
+
+  $("btnPlay").addEventListener("click", () => {
+    if (state === "over") withAd(start); else start();
+  });
+
+  $("btnShare").addEventListener("click", async () => {
+    const url = location.origin + location.pathname + "?s=" + runSeed;
+    const text = "J'ai fait " + score + " points avec une horde de " + maxCount + " sur Horde Rush. Fais mieux sur le même parcours :";
+    try {
+      if (navigator.share) { await navigator.share({ title: "Horde Rush", text, url }); return; }
+    } catch (e) { return; }
+    try { await navigator.clipboard.writeText(text + " " + url); $("btnShare").textContent = "Lien copié !"; }
+    catch (e) { $("btnShare").textContent = url; }
+    setTimeout(() => { $("btnShare").textContent = "Défier un ami"; }, 2200);
+  });
+
+  /* ---------- Contrôles ---------- */
+  function setTarget(e) {
+    const r = frame.getBoundingClientRect();
+    target = (e.clientX - r.left) / r.width * W;
+  }
+  frame.addEventListener("pointerdown", e => { if (state === "play") setTarget(e); });
+  frame.addEventListener("pointermove", e => { if (state === "play") setTarget(e); });
+  addEventListener("keydown", e => {
+    if (state !== "play") { if (e.key === "Enter" || e.key === " ") $("btnPlay").click(); return; }
+    if (e.key === "ArrowLeft" || e.key === "a" || e.key === "q") target = Math.max(0, target - 50);
+    if (e.key === "ArrowRight" || e.key === "d") target = Math.min(W, target + 50);
+  });
+  document.addEventListener("visibilitychange", () => { if (document.hidden && state === "play") last = 0; });
+
+  /* ---------- Démarrage ---------- */
+  if (pendingChallenge) {
+    $("ovTag").hidden = false;
+    $("ovTag").textContent = "Défi d'un ami";
+    $("ovS").textContent = "Même parcours que lui. Fais plus de points !";
+  }
+  resize(); hud();
+
+  let last = 0;
+  function loop(ts) {
+    const dt = last ? Math.min(.05, (ts - last) / 1000) : 0;
+    last = ts;
+    if (state === "play") { update(dt); hud(); }
+    else { t += dt; dist += 60 * dt; }
+    draw();
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
